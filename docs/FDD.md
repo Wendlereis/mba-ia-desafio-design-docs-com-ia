@@ -482,7 +482,19 @@ Todos os logs utilizam a instância compartilhada de [`src/shared/logger/index.t
 
 ---
 
-## 13. Critérios de Aceite Técnicos
+## 13. Riscos de Implementação e Mitigação
+
+| Risco de Implementação | Probabilidade | Impacto | Mitigação Técnica |
+| :--- | :---: | :---: | :--- |
+| **Acúmulo Excessivo na Outbox por Queda Prolongada do Worker** | Média | Alto | Se o processo `src/worker.ts` falhar ou for interrompido, os eventos acumulam-se em `webhook_outbox`, gerando atraso e sobrecarga de banco ao reiniciar. **Mitigação:** (1) Monitoramento de gauge `webhook_outbox_pending_count` e alertas de lag via Prometheus; (2) Processamento em lotes limitados (*batch size* de 50 registros por ciclo) ordenados por `createdAt ASC` para evitar esgotamento de memória no reinício; (3) Gerenciamento do processo por supervisor (Docker restart policy / PM2 / systemd / Kubernetes) para recuperação automática imediata. |
+| **Condição de Corrida no Replay Manual da DLQ** | Baixa | Médio | Múltiplas requisições concorrentes disparadas por administradores ao mesmo endpoint `POST /admin/webhooks/dead-letter/:id/replay` para o mesmo registro de DLQ podem tentar reenfileirar o evento duas vezes na outbox. **Mitigação:** Executar o replay dentro de transação atômica do Prisma (`prisma.$transaction`) com exclusão idempotente na DLQ (`tx.webhookDeadLetter.delete`), ou bloqueio pessimista. Se a deleção retornar que o registro já não existe, lançar `WEBHOOK_DLQ_NOT_FOUND` imediatamente para os demais requests concorrentes. |
+| **Bloqueio e Esgotamento do Pool de Conexões do Prisma no Worker** | Média | Alto | Conexões abertas no MySQL pelo worker podem se esgotar durante disparos HTTP de alta latência se conexões do banco forem retidas durante a chamada de rede. **Mitigação:** O worker busca o lote de eventos, atualiza atomicamente seus status para `PROCESSING` e libera a conexão do Prisma antes de executar as chamadas HTTP externas (`fetch` com timeout de 10s). A conexão do banco só é reaberta após o término da requisição para registrar a entrega e atualizar o status final. |
+| **Degradação de Throughput por Endpoints de Destino Lentos** | Alta | Médio | Clientes externos com latência de resposta próxima ao teto de 10 segundos podem estagnar o loop do worker mono-thread/único. **Mitigação:** Executar despachos do mesmo lote de forma assíncrona concorrente controlada (`Promise.allSettled` com limitador de concorrência / p-limit) respeitando o isolamento por endpoint/pedido, garantindo que a lentidão de um parceiro não bloqueie o envio para os demais clientes. |
+| **Inconsistência de Rotação de Segredo Concorrente** | Baixa | Baixo | Disparo repetido de `POST /webhooks/:id/rotate-secret` em rápida sucessão pode sobrescrever o `previousSecret` antes que o cliente tenha configurado o anterior. **Mitigação:** Bloqueio de rotações adicionais enquanto houver uma janela de rotação ativa (`previousSecretExpiresAt > NOW()`), respondendo com código de erro `WEBHOOK_ROTATION_IN_PROGRESS` (HTTP 409 Conflict). |
+
+---
+
+## 14. Critérios de Aceite Técnicos
 1. Ao atualizar o status de um pedido via `PATCH /orders/:id/status`, caso ocorra rollback da transação de pedido, nenhum evento correspondente deve persistir na tabela `webhook_outbox`.
 2. Quando a transação de pedido comitar com sucesso, o registro correspondente deve ser inserido na `webhook_outbox` em menos de 50ms, com payload JSON imutável refletindo os dados do pedido no momento da transição.
 3. Se um endpoint de cliente estiver configurado para ouvir apenas `["SHIPPED"]`, nenhuma linha deve ser inserida na outbox para transições para `PAID` ou `PROCESSING`.

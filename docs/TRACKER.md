@@ -63,6 +63,8 @@ Este documento estabelece a matriz bidirecional de rastreabilidade entre os arte
 | **FDD-EP-03** | docs/FDD.md | Contrato Público | POST /webhooks/:id/rotate-secret para geração de nova chave | TRANSCRICAO | [09:21] Sofia |
 | **FDD-EP-04** | docs/FDD.md | Contrato Público | GET /webhooks/:id/deliveries com histórico de envios e respostas | TRANSCRICAO | [09:34] Marcos |
 | **FDD-EP-05** | docs/FDD.md | Contrato Público | POST /admin/webhooks/dead-letter/:id/replay restrito a administradores | TRANSCRICAO | [09:35] Diego |
+| **FDD-RISK-01** | docs/FDD.md | Risco de Implementação | Acúmulo na outbox em queda do worker com controle de lotes e gauge | TRANSCRICAO | [09:08] Diego |
+| **FDD-RISK-02** | docs/FDD.md | Risco de Implementação | Condição de corrida no replay manual da DLQ mitigada com transação atômica | TRANSCRICAO | [09:18] Diego |
 | **ADR-001** | docs/adrs/ADR-001-outbox-no-mysql.md | Decisão de Arquitetura | Adoção do padrão Outbox no MySQL em vez de chamadas síncronas ou Redis | TRANSCRICAO | [09:06] Diego |
 | **ADR-002** | docs/adrs/ADR-002-politica-retry-e-dlq.md | Decisão de Arquitetura | Política de retry com 5 tentativas, backoff de até 15h e tabela isolada de DLQ | TRANSCRICAO | [09:17] Diego |
 | **ADR-003** | docs/adrs/ADR-003-autenticacao-hmac-sha256.md | Decisão de Arquitetura | Autenticação via HMAC-SHA256, segredo individual e rotação com grace period 24h | TRANSCRICAO | [09:20] Sofia |

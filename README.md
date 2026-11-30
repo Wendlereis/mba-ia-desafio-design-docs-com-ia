@@ -72,6 +72,8 @@ Durante a produção com os modelos de IA, intervenções críticas foram necess
 3. **Correção no Momento de Renderização do Payload (Snapshot vs Just-in-Time):**
    - *Desvio Inicial da IA:* Inicialmente, o worker foi orientado a ler o `orderId` da outbox e buscar o pedido no banco no momento do envio.
    - *Ajuste Crítico:* Conforme acordado no fechamento da reunião por Larissa, Diego e Bruno (`[09:51] - [09:52]`), o evento deve armazenar o snapshot renderizado no ato do `INSERT` na outbox, garantindo imutabilidade histórica mesmo se o pedido sofrer transições posteriores antes da entrega. O schema Prisma e a lógica do FDD foram adaptados.
+4. **Inclusão da Seção Obrigatória de Riscos de Implementação e Mitigação no FDD:**
+   - *Refinamento Pós-Feedback:* Identificou-se que o FDD original carecia da seção de riscos de implementação especificada nos mínimos do enunciado. Foram adicionados e quantificados (com probabilidade, impacto e mitigação) os riscos de acúmulo na outbox por queda do worker, condições de corrida no replay concorrente da DLQ por administradores, esgotamento de pool do Prisma em chamadas lentas e degradação de concorrência por clientes lentos.
 
 ---
 
